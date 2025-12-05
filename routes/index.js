@@ -3,9 +3,11 @@ const mongoose = require('mongoose');
 const path = require('path');
 const auth = require('http-auth');
 const { check, validationResult } = require('express-validator');
+const bcrypt = require('bcrypt');
 
 const router = express.Router();
 const Registration = mongoose.model('Registration');
+const saltRounds = 10;
 
 const basic = auth.basic({
   realm: 'Registrants',
@@ -36,6 +38,12 @@ router.post(
     check('email')
       .isLength({ min: 1 })
       .withMessage('Please enter an email'),
+    check('username')
+      .isLength({ min: 1 })
+      .withMessage('Please enter a username'),
+    check('password')
+      .isLength({ min: 1 })
+      .withMessage('Please enter a password'),
   ],
   async (req, res) => {
     const errors = validationResult(req);
@@ -49,7 +57,15 @@ router.post(
     }
 
     try {
-      const registration = new Registration(req.body);
+      const hashedPassword = await bcrypt.hash(req.body.password, saltRounds);
+
+      const registration = new Registration({
+        name: req.body.name,
+        email: req.body.email,
+        username: req.body.username,
+        password: hashedPassword,
+      });
+
       await registration.save();
       res.redirect('/thankyou');
     } catch (err) {
